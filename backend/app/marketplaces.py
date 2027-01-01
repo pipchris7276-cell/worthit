@@ -8,11 +8,25 @@ import re
 from typing import Optional
 
 import httpx
+from pydantic import BaseModel
 
 from .config import settings
 from .models import ComparableListing, ItemCondition, Marketplace
 
 logger = logging.getLogger(__name__)
+
+
+class _GeminiCompItem(BaseModel):
+    marketplace: str
+    title: str
+    price_usd: float
+    shipping_usd: float = 0.0
+    is_sold: bool = True
+    note: str = "approx resale comp"
+
+
+class _GeminiCompList(BaseModel):
+    comps: list[_GeminiCompItem]
 
 
 async def _fetch_ebay_token() -> Optional[str]:
@@ -182,27 +196,28 @@ Respond ONLY with valid JSON (no prose, no markdown fences):
         if fallback not in candidate_models:
             candidate_models.append(fallback)
 
-    # 1. Try Google Search grounding first for live web prices.
-    for model_name in candidate_models:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    tools=[types.Tool(google_search=types.GoogleSearch())],
-                    temperature=0.1,
-                ),
-            )
-            data = _extract_json_object(response.text or "")
-            comps = _parse_gemini_comps(data, query, condition, marketplaces)
-            if comps:
-                return comps
-        except Exception as exc:
-            logger.warning("Gemini search-grounded lookup unavailable on %s: %s", model_name, exc)
-            if "503" in str(exc) or "UNAVAILABLE" in str(exc) or "429" in str(exc):
-                await asyncio.sleep(0.8)
+    # 1. Try Google Search grounding only when explicitly enabled (requires paid Gemini quota).
+    if settings.enable_search_grounding:
+        for model_name in candidate_models:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        tools=[types.Tool(google_search=types.GoogleSearch())],
+                        temperature=0.1,
+                    ),
+                )
+                data = _extract_json_object(response.text or "")
+                comps = _parse_gemini_comps(data, query, condition, marketplaces)
+                if comps:
+                    return comps
+            except Exception as exc:
+                logger.warning("Gemini search-grounded lookup unavailable on %s: %s", model_name, exc)
+                if "503" in str(exc) or "UNAVAILABLE" in str(exc) or "429" in str(exc):
+                    await asyncio.sleep(0.8)
 
-    # 2. Fallback: direct Gemini resale estimate (no web search tool) with model fallback.
+    # 2. Direct Gemini resale estimate with strict JSON schema (no unescaped-quote failures).
     last_exc: Exception | None = None
     for model_name in candidate_models:
         for attempt in range(2):
@@ -212,10 +227,15 @@ Respond ONLY with valid JSON (no prose, no markdown fences):
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
+                        response_schema=_GeminiCompList,
                         temperature=0.1,
                     ),
                 )
-                data = _extract_json_object(response.text or "")
+                parsed = getattr(response, "parsed", None)
+                if parsed is not None and hasattr(parsed, "model_dump"):
+                    data = parsed.model_dump()
+                else:
+                    data = _extract_json_object(response.text or "")
                 comps = _parse_gemini_comps(data, query, condition, marketplaces)
                 if comps:
                     return comps

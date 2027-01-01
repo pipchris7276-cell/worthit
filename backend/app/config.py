@@ -20,6 +20,11 @@ class Settings:
     discogs_token: str = os.getenv("DISCOGS_TOKEN", "").strip()
     worthit_passcode: str = os.getenv("WORTHIT_PASSCODE", "").strip()
     daily_scan_limit: int = int(os.getenv("DAILY_SCAN_LIMIT", "30"))
+    enable_search_grounding: bool = os.getenv("ENABLE_SEARCH_GROUNDING", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
     allow_mock_fallback: bool = os.getenv("ALLOW_MOCK_FALLBACK", "true").lower() in {
         "1",
         "true",
