@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .barcodes import is_barcode, resolve_barcode
 from .marketplaces import fetch_comparable_listings
 from .models import (
     MARKETPLACE_FEE_RULES,
@@ -96,16 +97,28 @@ async def estimate_item(
         raise HTTPException(status_code=400, detail="Uploaded image is empty.")
     mime_type = image.content_type or "image/jpeg"
 
+    # Enrich hint with free barcode databases (Open Library, Discogs, UPCitemdb)
+    enriched_hint = hint
+    barcode_match = await resolve_barcode(barcode) if barcode else None
+    if barcode_match:
+        label = f"{barcode_match.title} (matched via {barcode_match.source})"
+        enriched_hint = f"{hint} — {label}" if hint else label
+
     try:
         ident = await identify_item_with_gemini(
             image_bytes=image_bytes,
             mime_type=mime_type,
             barcode=barcode,
-            hint=hint,
+            hint=enriched_hint,
         )
     except Exception as exc:
         logger.exception("Gemini identification failed")
         raise HTTPException(status_code=502, detail=f"Gemini error: {exc}") from exc
+
+    if barcode_match and not ident.brand:
+        ident.brand = barcode_match.brand
+    if barcode_match and not ident.category:
+        ident.category = barcode_match.category
     target_condition = condition or ident.suggested_condition
     selected_markets = _parse_marketplaces(marketplaces)
 
@@ -141,8 +154,21 @@ async def requery_comps(
     marketplaces: Optional[str] = Query(default=None),
 ) -> ValuationResponse:
     selected_markets = _parse_marketplaces(marketplaces)
+    display_title = query
+    search_query = query
+    resolved_brand = None
+    resolved_category = None
+
+    if is_barcode(query):
+        match = await resolve_barcode(query)
+        if match:
+            display_title = match.title
+            search_query = match.title
+            resolved_brand = match.brand
+            resolved_category = match.category
+
     comps, used_mock_comps = await fetch_comparable_listings(
-        query=query,
+        query=search_query,
         condition=condition,
         marketplaces=selected_markets,
     )
@@ -153,8 +179,10 @@ async def requery_comps(
         marketplaces=selected_markets,
     )
     ident = IdentificationResult(
-        title=query,
-        search_query=query,
+        title=display_title,
+        brand=resolved_brand,
+        category=resolved_category,
+        search_query=search_query,
         suggested_condition=condition,
         confidence=0.85,
         used_mock=False,

@@ -17,6 +17,7 @@ class Settings:
     ebay_client_id: str = os.getenv("EBAY_CLIENT_ID", "").strip()
     ebay_client_secret: str = os.getenv("EBAY_CLIENT_SECRET", "").strip()
     ebay_env: str = os.getenv("EBAY_ENV", "PRODUCTION").strip().upper()
+    discogs_token: str = os.getenv("DISCOGS_TOKEN", "").strip()
     allow_mock_fallback: bool = os.getenv("ALLOW_MOCK_FALLBACK", "true").lower() in {
         "1",
         "true",
@@ -31,6 +32,10 @@ class Settings:
     @property
     def has_ebay(self) -> bool:
         return bool(self.ebay_client_id and self.ebay_client_secret)
+
+    @property
+    def has_discogs(self) -> bool:
+        return bool(self.discogs_token)
 
 
 settings = Settings()

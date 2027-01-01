@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.barcodes import is_barcode, is_isbn
 from app.marketplaces import _mock_comps, fetch_comparable_listings
 from app.models import ComparableListing, ItemCondition, Marketplace
 from app.pricing import (
@@ -80,3 +81,12 @@ def test_mock_comps_cover_all_selected_marketplaces() -> None:
     ]
     comps = _mock_comps("Sony WH-1000XM4", ItemCondition.GOOD, markets)
     assert {c.marketplace for c in comps} == set(markets)
+
+
+def test_barcode_and_isbn_helpers() -> None:
+    assert is_barcode("027242919419") is True
+    assert is_barcode("978-0-14-312774-1") is True
+    assert is_barcode("Sony WH-1000XM4") is False
+    assert is_isbn("9780143127741") is True
+    assert is_isbn("0143127748") is True
+    assert is_isbn("027242919419") is False
