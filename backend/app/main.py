@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import logging
+import time
+from collections import defaultdict
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .barcodes import is_barcode, resolve_barcode
+from .config import settings
 from .marketplaces import fetch_comparable_listings
 from .models import (
     MARKETPLACE_FEE_RULES,
@@ -24,6 +27,36 @@ from .vision import identify_item_with_gemini, read_barcode_with_gemini
 
 logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+# Simple in-memory per-IP daily quota to protect Gemini API credits.
+_scan_buckets: dict[str, list[float]] = defaultdict(list)
+
+
+def _enforce_guard(request: Request, count_scan: bool = False) -> None:
+    if settings.worthit_passcode:
+        provided = (
+            request.headers.get("X-WorthIt-Passcode")
+            or request.query_params.get("passcode")
+            or ""
+        ).strip()
+        if provided != settings.worthit_passcode:
+            raise HTTPException(status_code=401, detail="Invalid or missing WorthIt passcode.")
+
+    if count_scan and settings.daily_scan_limit > 0:
+        client_ip = (
+            request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown")
+        )
+        now = time.time()
+        cutoff = now - 86400.0
+        recent = [ts for ts in _scan_buckets[client_ip] if ts > cutoff]
+        if len(recent) >= settings.daily_scan_limit:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Daily scan limit reached ({settings.daily_scan_limit}/day). Try again tomorrow!",
+            )
+        recent.append(now)
+        _scan_buckets[client_ip] = recent
 
 app = FastAPI(
     title="WorthIt Valuation API",
@@ -75,7 +108,8 @@ async def list_marketplaces() -> list[MarketplaceFeeRule]:
 
 
 @app.post("/v1/barcode")
-async def scan_barcode(image: UploadFile = File(...)) -> dict[str, Optional[str]]:
+async def scan_barcode(request: Request, image: UploadFile = File(...)) -> dict[str, Optional[str]]:
+    _enforce_guard(request, count_scan=True)
     image_bytes = await image.read()
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image is empty.")
@@ -86,12 +120,14 @@ async def scan_barcode(image: UploadFile = File(...)) -> dict[str, Optional[str]
 
 @app.post("/v1/estimate", response_model=ValuationResponse)
 async def estimate_item(
+    request: Request,
     image: UploadFile = File(...),
     barcode: Optional[str] = Form(default=None),
     condition: Optional[ItemCondition] = Form(default=None),
     hint: Optional[str] = Form(default=None),
     marketplaces: Optional[str] = Form(default=None),
 ) -> ValuationResponse:
+    _enforce_guard(request, count_scan=True)
     image_bytes = await image.read()
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image is empty.")
@@ -149,10 +185,12 @@ async def estimate_item(
 
 @app.get("/v1/comps", response_model=ValuationResponse)
 async def requery_comps(
+    request: Request,
     query: str = Query(..., min_length=2),
     condition: ItemCondition = Query(default=ItemCondition.GOOD),
     marketplaces: Optional[str] = Query(default=None),
 ) -> ValuationResponse:
+    _enforce_guard(request, count_scan=False)
     selected_markets = _parse_marketplaces(marketplaces)
     display_title = query
     search_query = query

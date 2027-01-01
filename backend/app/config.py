@@ -18,6 +18,8 @@ class Settings:
     ebay_client_secret: str = os.getenv("EBAY_CLIENT_SECRET", "").strip()
     ebay_env: str = os.getenv("EBAY_ENV", "PRODUCTION").strip().upper()
     discogs_token: str = os.getenv("DISCOGS_TOKEN", "").strip()
+    worthit_passcode: str = os.getenv("WORTHIT_PASSCODE", "").strip()
+    daily_scan_limit: int = int(os.getenv("DAILY_SCAN_LIMIT", "30"))
     allow_mock_fallback: bool = os.getenv("ALLOW_MOCK_FALLBACK", "true").lower() in {
         "1",
         "true",
