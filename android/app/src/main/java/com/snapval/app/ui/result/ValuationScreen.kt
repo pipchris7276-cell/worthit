@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -399,7 +400,21 @@ private fun NetPayoutRow(payout: NetPayoutBreakdown) {
 
 @Composable
 private fun CompCard(comp: ComparableListing) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val uriHandler = LocalUriHandler.current
+    val url = comp.listingUrl
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = {
+            if (!url.isNullOrBlank()) {
+                try {
+                    uriHandler.openUri(url)
+                } catch (_: Exception) {
+                    // Ignore if no browser handler is available
+                }
+            }
+        },
+        enabled = !url.isNullOrBlank()
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -408,7 +423,11 @@ private fun CompCard(comp: ComparableListing) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(comp.title, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = if (!url.isNullOrBlank()) "${comp.title} ↗" else comp.title,
+                    maxLines = 2,
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 Text(
                     text = "${comp.marketplace.label} • ${if (comp.isSold) "Sold" else "Active"} • ${comp.condition.label}",
                     style = MaterialTheme.typography.bodySmall

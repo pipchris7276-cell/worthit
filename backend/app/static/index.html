@@ -725,12 +725,20 @@
       const compList = document.getElementById("compList");
       compList.innerHTML = "";
       comps.forEach(c => {
-        const el = document.createElement("div");
-        el.className = "list-item";
         const mkt = MARKET_LABELS[c.marketplace] || c.marketplace;
+        const el = document.createElement(c.listing_url ? "a" : "div");
+        el.className = "list-item";
+        if (c.listing_url) {
+          el.href = c.listing_url;
+          el.target = "_blank";
+          el.rel = "noopener noreferrer";
+          el.style.textDecoration = "none";
+          el.style.color = "inherit";
+        }
+        const arrow = c.listing_url ? ` <span style="color:var(--primary); font-size:12px;">↗</span>` : "";
         el.innerHTML = `
           <div style="min-width:0;">
-            <div style="font-size:13px; font-weight:500;">${escapeHtml(c.title)}</div>
+            <div style="font-size:13px; font-weight:500;">${escapeHtml(c.title)}${arrow}</div>
             <div class="item-meta">${mkt} • ${c.is_sold ? "Sold" : "Active"} • ${c.condition}</div>
           </div>
           <div style="font-weight:600; font-size:14px; white-space:nowrap;">${fmt(c.total_price_cents)}</div>

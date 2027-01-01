@@ -6,6 +6,7 @@ import json
 import logging
 import re
 from typing import Optional
+from urllib.parse import quote_plus
 
 import httpx
 from pydantic import BaseModel
@@ -115,6 +116,24 @@ def _extract_json_object(raw_text: str) -> dict:
         raise
 
 
+def build_marketplace_search_url(marketplace: Marketplace, query: str, is_sold: bool = False) -> str:
+    q = quote_plus(query.strip())
+    if marketplace == Marketplace.EBAY:
+        sold_flags = "&LH_Complete=1&LH_Sold=1" if is_sold else ""
+        return f"https://www.ebay.com/sch/i.html?_nkw={q}{sold_flags}"
+    if marketplace == Marketplace.MERCARI:
+        sold_flags = "&itemStatuses=3" if is_sold else ""
+        return f"https://www.mercari.com/search/?keyword={q}{sold_flags}"
+    if marketplace == Marketplace.POSHMARK:
+        sold_flags = "&availability=sold_out" if is_sold else ""
+        return f"https://poshmark.com/search?query={q}{sold_flags}"
+    if marketplace == Marketplace.FACEBOOK_MARKETPLACE:
+        return f"https://www.facebook.com/marketplace/search/?query={q}"
+    if marketplace == Marketplace.DEPOP:
+        return f"https://www.depop.com/search/?q={q}"
+    return f"https://www.ebay.com/sch/i.html?_nkw={q}"
+
+
 def _parse_gemini_comps(
     data: dict,
     fallback_query: str,
@@ -150,7 +169,9 @@ def _parse_gemini_comps(
                 is_sold=bool(entry.get("is_sold", False)),
                 sold_or_listed_at=entry.get("note") or None,
                 image_url=None,
-                listing_url=entry.get("url") or None,
+                listing_url=entry.get("url") or build_marketplace_search_url(
+                    mkt, fallback_query, is_sold=bool(entry.get("is_sold", False))
+                ),
             )
         )
     return comps
@@ -293,7 +314,7 @@ def _mock_comps(
                     is_sold=(j == 0),
                     sold_or_listed_at="2026-12-20" if j == 0 else "2026-12-29",
                     image_url=None,
-                    listing_url=None,
+                    listing_url=build_marketplace_search_url(market, query, is_sold=(j == 0)),
                 )
             )
     return results
