@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: "Backend URL (must end with /), e.g. https://worthit-backend.onrender.com/"
+        description: "Backend URL (must end with /), e.g. https://worthit-backend-zva7.onrender.com/"
         required: false
-        default: "http://10.0.2.2:8000/"
+        default: "https://worthit-backend-zva7.onrender.com/"
 
 jobs:
   build-apk:
@@ -37,10 +37,25 @@ jobs:
 
       - name: Inject API_BASE_URL (if provided)
         if: ${{ inputs.api_base_url != '' }}
+        env:
+          NEW_URL: ${{ inputs.api_base_url }}
         run: |
-          URL="${{ inputs.api_base_url }}"
-          case "$URL" in */) ;; *) URL="$URL/" ;; esac
-          sed -i "s|\"API_BASE_URL\", \".*\"|\"API_BASE_URL\", \"\\\"$URL\\\"\"|" app/build.gradle.kts
+          python3 - <<'PY'
+          import os, re
+          url = os.environ["NEW_URL"].strip()
+          if not url.endswith("/"):
+              url += "/"
+          path = "app/build.gradle.kts"
+          text = open(path, "r", encoding="utf-8").read()
+          new_line = f'buildConfigField("String", "API_BASE_URL", "\\"{url}\\"")'
+          updated = re.sub(
+              r'buildConfigField\("String",\s*"API_BASE_URL",\s*".*?"\)',
+              new_line,
+              text,
+          )
+          open(path, "w", encoding="utf-8").write(updated)
+          print("Updated API_BASE_URL to:", url)
+          PY
 
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon

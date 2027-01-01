@@ -16,8 +16,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // Emulator localhost alias; change to your machine LAN IP for physical devices.
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+        // Live Render backend URL (override via workflow input or local edit).
+        buildConfigField("String", "API_BASE_URL", "\"https://worthit-backend-zva7.onrender.com/\"")
     }
 
     buildFeatures {
