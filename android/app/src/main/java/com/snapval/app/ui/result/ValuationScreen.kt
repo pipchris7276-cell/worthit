@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -29,8 +31,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.snapval.app.data.ComparableListing
 import com.snapval.app.data.ItemCondition
 import com.snapval.app.data.NetPayoutBreakdown
@@ -90,6 +95,20 @@ fun ValuationScreen(
         ) {
             if (uiState.isLoading) {
                 item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+            }
+
+            if (uiState.lastPhotoUri != null) {
+                item {
+                    AsyncImage(
+                        model = uiState.lastPhotoUri,
+                        contentDescription = "Captured item",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(190.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    )
+                }
             }
 
             item {
@@ -154,6 +173,16 @@ fun ValuationScreen(
                             label = { Text(condition.label) }
                         )
                     }
+                }
+            }
+
+            item {
+                Button(
+                    onClick = onSave,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Save to History", modifier = Modifier.padding(vertical = 4.dp))
                 }
             }
 
