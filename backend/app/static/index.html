@@ -260,6 +260,44 @@
       animation: spin 0.75s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .verdict-card {
+      border-radius: 16px;
+      padding: 16px;
+      border: 2px solid var(--border);
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .verdict-card.worth-it {
+      border-color: #16a34a;
+      background: rgba(22, 163, 74, 0.10);
+    }
+    .verdict-card.close {
+      border-color: #d97706;
+      background: rgba(217, 119, 6, 0.10);
+    }
+    .verdict-card.skip {
+      border-color: #dc2626;
+      background: rgba(220, 38, 38, 0.10);
+    }
+    .verdict-pill {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #fff;
+    }
+    .verdict-pill.worth-it { background: #16a34a; }
+    .verdict-pill.close { background: #d97706; }
+    .verdict-pill.skip { background: #dc2626; }
+    .profit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
     .hidden { display: none !important; }
     .delete-btn {
       background: transparent;
@@ -359,6 +397,29 @@
           </div>
         </div>
 
+        <!-- WorthIt Profit Checker -->
+        <div class="verdict-card" id="verdictCard">
+          <div class="row">
+            <strong style="font-size:14px;">Is it worth it?</strong>
+            <span id="verdictBadge" class="verdict-pill hidden">WORTH IT!</span>
+          </div>
+          <div class="profit-grid">
+            <div>
+              <label class="field-label" for="buyPriceInput">What you're paying ($)</label>
+              <input class="field" id="buyPriceInput" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 8.00" />
+            </div>
+            <div>
+              <label class="field-label" for="minProfitInput">Min profit goal ($)</label>
+              <input class="field" id="minProfitInput" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. 15" />
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="minMarginInput">Min profit margin (%) — optional</label>
+            <input class="field" id="minMarginInput" type="number" inputmode="decimal" min="0" max="500" step="5" placeholder="e.g. 30" />
+          </div>
+          <div id="verdictSummary" class="item-meta" style="font-size:13px; color:var(--text);"></div>
+        </div>
+
         <div id="clarifyWrap" class="hidden">
           <div class="section-title">Refine match</div>
           <div id="clarifyChips" class="chips"></div>
@@ -409,10 +470,87 @@
       DEPOP: "Depop",
     };
     const STORAGE_KEY = "snapval_saved_items_v1";
+    const GOALS_KEY = "worthit_profit_goals_v1";
 
     let currentView = "camera";
     let currentValuation = null;
     let currentPhotoUrl = null;
+
+    function loadGoals() {
+      try {
+        const g = JSON.parse(localStorage.getItem(GOALS_KEY) || "{}");
+        return {
+          minProfitUsd: Number.isFinite(Number(g.minProfitUsd)) ? Number(g.minProfitUsd) : 15,
+          minMarginPct: Number.isFinite(Number(g.minMarginPct)) ? Number(g.minMarginPct) : 30,
+        };
+      } catch {
+        return { minProfitUsd: 15, minMarginPct: 30 };
+      }
+    }
+
+    function saveGoals(minProfitUsd, minMarginPct) {
+      localStorage.setItem(GOALS_KEY, JSON.stringify({ minProfitUsd, minMarginPct }));
+    }
+
+    function updateVerdict() {
+      const card = document.getElementById("verdictCard");
+      const badge = document.getElementById("verdictBadge");
+      const summary = document.getElementById("verdictSummary");
+      if (!currentValuation) return;
+
+      const buyRaw = parseFloat(document.getElementById("buyPriceInput").value);
+      const minProfitRaw = parseFloat(document.getElementById("minProfitInput").value);
+      const minMarginRaw = parseFloat(document.getElementById("minMarginInput").value);
+
+      const minProfitCents = Number.isFinite(minProfitRaw) ? Math.round(minProfitRaw * 100) : 0;
+      const minMarginPct = Number.isFinite(minMarginRaw) ? minMarginRaw : 0;
+      saveGoals(minProfitRaw || 0, minMarginRaw || 0);
+
+      card.classList.remove("worth-it", "close", "skip");
+
+      if (!Number.isFinite(buyRaw) || buyRaw < 0) {
+        badge.classList.add("hidden");
+        summary.textContent = "Enter what the item costs to see your exact profit, margin, and Worth It verdict.";
+        return;
+      }
+
+      const buyCents = Math.round(buyRaw * 100);
+      const payouts = currentValuation.net_payouts || [];
+      if (!payouts.length) {
+        badge.classList.add("hidden");
+        summary.textContent = "No marketplace payouts available yet.";
+        return;
+      }
+
+      // Use best net payout (highest take-home after fees & shipping)
+      const best = payouts.reduce((a, b) => (b.net_payout_cents > a.net_payout_cents ? b : a), payouts[0]);
+      const profitCents = best.net_payout_cents - buyCents;
+      const marginPct = best.gross_sale_cents > 0 ? (profitCents / best.gross_sale_cents) * 100 : 0;
+      const roiPct = buyCents > 0 ? (profitCents / buyCents) * 100 : (profitCents > 0 ? 999 : 0);
+      const bestName = MARKET_LABELS[best.marketplace] || best.marketplace;
+
+      badge.classList.remove("hidden", "worth-it", "close", "skip");
+
+      if (profitCents >= minProfitCents && marginPct >= minMarginPct && profitCents > 0) {
+        card.classList.add("worth-it");
+        badge.classList.add("worth-it");
+        badge.textContent = "✓ WORTH IT!";
+      } else if (profitCents > 0) {
+        card.classList.add("close");
+        badge.classList.add("close");
+        badge.textContent = "CLOSE";
+      } else {
+        card.classList.add("skip");
+        badge.classList.add("skip");
+        badge.textContent = "PASS";
+      }
+
+      const roiText = buyCents > 0 ? `${Math.round(roiPct)}% ROI` : "Free find";
+      summary.innerHTML =
+        `Best on <strong>${bestName}</strong>: <strong>${fmt(profitCents)}</strong> profit ` +
+        `(${marginPct.toFixed(0)}% margin • ${roiText}) after fees &amp; shipping.<br>` +
+        `<span style="color:var(--muted); font-size:12px;">Your goal: ≥ ${fmt(minProfitCents)} profit and ≥ ${minMarginPct}% margin</span>`;
+    }
 
     function fmt(cents) {
       return "$" + ((cents || 0) / 100).toFixed(2);
@@ -425,7 +563,11 @@
 
     function persistSaved(items) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-      updateBadge();
+      document.getElementById("buyPriceInput").addEventListener("input", updateVerdict);
+    document.getElementById("minProfitInput").addEventListener("input", updateVerdict);
+    document.getElementById("minMarginInput").addEventListener("input", updateVerdict);
+
+    updateBadge();
     }
 
     function updateBadge() {
@@ -588,6 +730,14 @@
         `;
         compList.appendChild(el);
       });
+
+      // Refresh Worth It verdict with saved goals
+      const goals = loadGoals();
+      const minProfitEl = document.getElementById("minProfitInput");
+      const minMarginEl = document.getElementById("minMarginInput");
+      if (!minProfitEl.value) minProfitEl.value = String(goals.minProfitUsd);
+      if (!minMarginEl.value) minMarginEl.value = String(goals.minMarginPct);
+      updateVerdict();
     }
 
     function escapeHtml(str) {
@@ -715,6 +865,10 @@
       persistSaved(items);
       openHistory();
     };
+
+    document.getElementById("buyPriceInput").addEventListener("input", updateVerdict);
+    document.getElementById("minProfitInput").addEventListener("input", updateVerdict);
+    document.getElementById("minMarginInput").addEventListener("input", updateVerdict);
 
     updateBadge();
   </script>

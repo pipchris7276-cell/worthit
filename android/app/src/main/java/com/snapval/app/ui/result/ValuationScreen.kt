@@ -1,5 +1,8 @@
 package com.snapval.app.ui.result
 
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,29 +16,41 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlin.math.roundToInt
 import com.snapval.app.data.ComparableListing
 import com.snapval.app.data.ItemCondition
 import com.snapval.app.data.NetPayoutBreakdown
@@ -141,6 +156,10 @@ fun ValuationScreen(
                 }
             }
 
+            item {
+                ProfitVerdictCard(netPayouts = valuation.netPayouts)
+            }
+
             if (valuation.identification.clarifyingChips.isNotEmpty()) {
                 item {
                     Row(
@@ -204,6 +223,132 @@ fun ValuationScreen(
             }
 
             item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ProfitVerdictCard(netPayouts: List<NetPayoutBreakdown>) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("worthit_goals", Context.MODE_PRIVATE) }
+
+    var buyPriceText by remember { mutableStateOf("") }
+    var minProfitText by remember {
+        mutableStateOf(prefs.getString("min_profit", "15") ?: "15")
+    }
+    var minMarginText by remember {
+        mutableStateOf(prefs.getString("min_margin", "30") ?: "30")
+    }
+
+    val buyPriceUsd = buyPriceText.toDoubleOrNull()
+    val minProfitCents = ((minProfitText.toDoubleOrNull() ?: 0.0) * 100).roundToInt()
+    val minMarginPct = minMarginText.toDoubleOrNull() ?: 0.0
+    val bestPayout = netPayouts.maxByOrNull { it.netPayoutCents }
+
+    val (verdictLabel, accentColor, summaryText) = if (buyPriceUsd == null || buyPriceUsd < 0 || bestPayout == null) {
+        Triple(null, MaterialTheme.colorScheme.outline, "Enter what you're paying to check your profit, margin, and Worth It verdict.")
+    } else {
+        val buyCents = (buyPriceUsd * 100).roundToInt()
+        val profitCents = bestPayout.netPayoutCents - buyCents
+        val marginPct = if (bestPayout.grossSaleCents > 0) {
+            (profitCents.toDouble() / bestPayout.grossSaleCents.toDouble()) * 100.0
+        } else {
+            0.0
+        }
+        val roiText = if (buyCents > 0) {
+            "${((profitCents.toDouble() / buyCents.toDouble()) * 100.0).roundToInt()}% ROI"
+        } else {
+            "Free find"
+        }
+        val verdict = when {
+            profitCents > 0 && profitCents >= minProfitCents && marginPct >= minMarginPct ->
+                Triple("✓ WORTH IT!", Color(0xFF16A34A), "Best on ${bestPayout.marketplace.label}: ${profitCents.formatUsd()} profit (${marginPct.roundToInt()}% margin • $roiText)")
+            profitCents > 0 ->
+                Triple("CLOSE", Color(0xFFD97706), "Best on ${bestPayout.marketplace.label}: ${profitCents.formatUsd()} profit (${marginPct.roundToInt()}% margin • $roiText)")
+            else ->
+                Triple("PASS", Color(0xFFDC2626), "Best on ${bestPayout.marketplace.label}: ${profitCents.formatUsd()} profit (${marginPct.roundToInt()}% margin • $roiText)")
+        }
+        verdict
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(if (verdictLabel != null) 2.dp else 1.dp, accentColor),
+        colors = CardDefaults.cardColors(
+            containerColor = if (verdictLabel != null) {
+                accentColor.copy(alpha = 0.10f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Is it worth it?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (verdictLabel != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accentColor
+                    ) {
+                        Text(
+                            text = verdictLabel,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = buyPriceText,
+                    onValueChange = { buyPriceText = it },
+                    label = { Text("Cost ($)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = minProfitText,
+                    onValueChange = {
+                        minProfitText = it
+                        prefs.edit().putString("min_profit", it).apply()
+                    },
+                    label = { Text("Min $") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = minMarginText,
+                    onValueChange = {
+                        minMarginText = it
+                        prefs.edit().putString("min_margin", it).apply()
+                    },
+                    label = { Text("Min %") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Text(
+                text = summaryText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
