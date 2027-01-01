@@ -1,0 +1,17 @@
+{
+  "name": "WorthIt — Thrift & Resale Value Estimator",
+  "short_name": "WorthIt",
+  "description": "Snap a photo of any item to estimate its resale value across eBay, Mercari, Poshmark, Facebook Marketplace, and Depop.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f9f8",
+  "theme_color": "#0e7a5f",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0e7a5f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="WorthIt" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>WorthIt</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <style>
+    :root {
+      --primary: #0e7a5f;
+      --primary-dark: #095c47;
+      --secondary: #2b5b84;
+      --bg: #f5f7f6;
+      --card: #ffffff;
+      --text: #161d1a;
+      --muted: #5f6d67;
+      --border: #dfe5e2;
+      --danger: #c62828;
+      --warn-bg: #fff8e1;
+      --warn-text: #7a5400;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1412;
+        --card: #18201d;
+        --text: #e8eeeb;
+        --muted: #98a8a1;
+        --border: #2a3530;
+        --warn-bg: #2e2510;
+        --warn-text: #f5d27a;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    .brand-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    main {
+      flex: 1;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .hero-card {
+      text-align: center;
+      padding: 28px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .camera-circle {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: rgba(14, 122, 95, 0.12);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 36px;
+    }
+    h1, h2, h3 { margin: 0; }
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+      margin: 0;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .field {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .field-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .price-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr;
+      text-align: center;
+      gap: 8px;
+    }
+    .price-label { font-size: 12px; color: var(--muted); }
+    .price-val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+    .price-val.median { font-size: 24px; color: var(--primary); }
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .chip {
+      white-space: nowrap;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 4px 0 8px;
+    }
+    .list-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .item-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .money { font-weight: 700; font-size: 15px; color: var(--primary); white-space: nowrap; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+    .error-box {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      font-size: 13px;
+    }
+    .preview-img {
+      width: 100%;
+      max-height: 200px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid rgba(14, 122, 95, 0.2);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none !important; }
+    .delete-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+    .delete-btn:hover { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand" id="headerLeft">
+        <span class="brand-dot">$</span>
+        <span id="headerTitle">WorthIt</span>
+      </div>
+      <div id="headerActions">
+        <button class="icon-btn" id="savedNavBtn">Saved (<span id="savedBadge">0</span>)</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="errorBox" class="error-box hidden"></div>
+
+      <!-- View 1: Capture -->
+      <section id="view-camera" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card hero-card">
+          <div class="camera-circle">📷</div>
+          <div>
+            <h2>Check an item's resale value</h2>
+            <p class="subtitle">Take a photo to identify it with Gemini Vision and compare net payouts across eBay, Mercari, Poshmark, Facebook Marketplace &amp; Depop.</p>
+          </div>
+          <button class="btn btn-primary" id="takePhotoBtn">Take Photo</button>
+          <button class="btn btn-secondary" id="pickGalleryBtn">Choose from Gallery</button>
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+          <input type="file" id="galleryInput" accept="image/*" class="hidden" />
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label class="field-label" for="hintInput">Optional item hint (brand / model / size)</label>
+            <input class="field" id="hintInput" type="text" placeholder="e.g. Sony WH-1000XM4, Nike Dunk Low size 10" />
+          </div>
+          <div>
+            <label class="field-label" for="barcodeInput">UPC / ISBN barcode</label>
+            <div class="row" style="gap:8px;">
+              <input class="field" id="barcodeInput" type="text" inputmode="numeric" placeholder="e.g. 027242919419" style="flex:1;" />
+              <button class="icon-btn primary" id="scanBarcodeBtn" type="button" style="white-space:nowrap; padding:11px 12px;">Scan</button>
+            </div>
+            <input type="file" id="barcodeCameraInput" accept="image/*" capture="environment" class="hidden" />
+            <div id="barcodeStatus" class="item-meta" style="margin-top:6px;"></div>
+            <button class="btn btn-secondary hidden" id="lookupBarcodeBtn" type="button" style="margin-top:8px; padding:10px 14px; font-size:14px;">Look up barcode value</button>
+          </div>
+        </div>
+
+        <div id="loadingCard" class="card hidden">
+          <div class="row" style="justify-content:center; gap:12px;">
+            <div class="spinner"></div>
+            <span style="font-size:14px; font-weight:600;">Identifying item &amp; pulling comps…</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 2: Result -->
+      <section id="view-result" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+        <img id="resultPhoto" class="preview-img hidden" alt="Captured item" />
+
+        <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+          <div class="row" style="align-items:flex-start;">
+            <div>
+              <h2 id="resTitle" style="font-size:18px; line-height:1.25;">—</h2>
+              <div id="resMeta" class="item-meta"></div>
+            </div>
+          </div>
+          <div id="mockNotice" class="hidden">
+            <span class="badge">Demo / fallback data — add API keys in backend/.env for live results</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="price-grid">
+            <div>
+              <div class="price-label">Low</div>
+              <div id="resLow" class="price-val">—</div>
+            </div>
+            <div>
+              <div class="price-label">Median</div>
+              <div id="resMedian" class="price-val median">—</div>
+            </div>
+            <div>
+              <div class="price-label">High</div>
+              <div id="resHigh" class="price-val">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="clarifyWrap" class="hidden">
+          <div class="section-title">Refine match</div>
+          <div id="clarifyChips" class="chips"></div>
+        </div>
+
+        <div>
+          <div class="section-title">Condition</div>
+          <div id="conditionChips" class="chips"></div>
+        </div>
+
+        <button class="btn btn-primary" id="saveItemBtn">Save to History</button>
+
+        <div>
+          <div class="section-title">Estimated Net Payout by Marketplace</div>
+          <div id="payoutList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div>
+          <div class="section-title">Comparable Listings (<span id="compCount">0</span>)</div>
+          <div id="compList" style="display:flex; flex-direction:column; gap:8px; padding-bottom:16px;"></div>
+        </div>
+      </section>
+
+      <!-- View 3: Saved History -->
+      <section id="view-history" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card row">
+          <strong id="histCount">0 items saved</strong>
+          <strong id="histTotal" style="color:var(--primary);">Est. Total: $0.00</strong>
+        </div>
+        <div id="histList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const CONDITIONS = [
+      { id: "NEW", label: "New" },
+      { id: "LIKE_NEW", label: "Like New" },
+      { id: "GOOD", label: "Good" },
+      { id: "FAIR", label: "Fair" },
+      { id: "PARTS", label: "For Parts" },
+    ];
+    const MARKET_LABELS = {
+      EBAY: "eBay",
+      MERCARI: "Mercari",
+      POSHMARK: "Poshmark",
+      FACEBOOK_MARKETPLACE: "FB Marketplace",
+      DEPOP: "Depop",
+    };
+    const STORAGE_KEY = "snapval_saved_items_v1";
+
+    let currentView = "camera";
+    let currentValuation = null;
+    let currentPhotoUrl = null;
+
+    function fmt(cents) {
+      return "$" + ((cents || 0) / 100).toFixed(2);
+    }
+
+    function loadSaved() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+      catch { return []; }
+    }
+
+    function persistSaved(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      updateBadge();
+    }
+
+    function updateBadge() {
+      document.getElementById("savedBadge").textContent = String(loadSaved().length);
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("errorBox");
+      if (!msg) { box.classList.add("hidden"); box.textContent = ""; return; }
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function setView(view) {
+      currentView = view;
+      showError("");
+      ["camera", "result", "history"].forEach(v => {
+        document.getElementById("view-" + v).classList.toggle("hidden", v !== view);
+      });
+
+      const title = document.getElementById("headerTitle");
+      const actions = document.getElementById("headerActions");
+      if (view === "camera") {
+        title.textContent = "WorthIt";
+        actions.innerHTML = `<button class="icon-btn" onclick="openHistory()">Saved (<span id="savedBadge">${loadSaved().length}</span>)</button>`;
+      } else if (view === "result") {
+        title.textContent = "Estimated Value";
+        actions.innerHTML = `<button class="icon-btn" onclick="setView('camera')">← Scan</button>`;
+      } else {
+        title.textContent = "Saved Items";
+        actions.innerHTML = `<button class="icon-btn" onclick="setView('camera')">← Scan</button>`;
+      }
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      showError("");
+      const loading = document.getElementById("loadingCard");
+      loading.classList.remove("hidden");
+
+      if (currentPhotoUrl) URL.revokeObjectURL(currentPhotoUrl);
+      currentPhotoUrl = URL.createObjectURL(file);
+
+      const form = new FormData();
+      form.append("image", file, file.name || "scan.jpg");
+      const hint = document.getElementById("hintInput").value.trim();
+      const barcode = document.getElementById("barcodeInput").value.trim();
+      if (hint) form.append("hint", hint);
+      if (barcode) form.append("barcode", barcode);
+
+      try {
+        const res = await fetch("/v1/estimate", { method: "POST", body: form });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(text || `Server returned ${res.status}`);
+        }
+        currentValuation = await res.json();
+        renderValuation(currentValuation);
+        setView("result");
+      } catch (err) {
+        showError("Could not estimate item: " + (err.message || err));
+      } finally {
+        loading.classList.add("hidden");
+      }
+    }
+
+    async function requery(query, condition) {
+      showError("");
+      try {
+        const params = new URLSearchParams({ query, condition });
+        const res = await fetch("/v1/comps?" + params.toString());
+        if (!res.ok) throw new Error(`Server returned ${res.status}`);
+        currentValuation = await res.json();
+        renderValuation(currentValuation);
+      } catch (err) {
+        showError("Could not refresh comps: " + (err.message || err));
+      }
+    }
+
+    function renderValuation(v) {
+      const img = document.getElementById("resultPhoto");
+      if (currentPhotoUrl) {
+        img.src = currentPhotoUrl;
+        img.classList.remove("hidden");
+      } else {
+        img.classList.add("hidden");
+      }
+
+      document.getElementById("resTitle").textContent = v.identification.title;
+      document.getElementById("resMeta").textContent =
+        `${v.data_source_type} comps • Confidence: ${v.confidence}`;
+      document.getElementById("resLow").textContent = fmt(v.price_low_cents);
+      document.getElementById("resMedian").textContent = fmt(v.price_median_cents);
+      document.getElementById("resHigh").textContent = fmt(v.price_high_cents);
+
+      const usedDemo = v.used_mock_comps || v.identification.used_mock;
+      document.getElementById("mockNotice").classList.toggle("hidden", !usedDemo);
+
+      // Clarifying chips
+      const clarifyWrap = document.getElementById("clarifyWrap");
+      const clarifyChips = document.getElementById("clarifyChips");
+      const chips = v.identification.clarifying_chips || [];
+      if (chips.length) {
+        clarifyWrap.classList.remove("hidden");
+        clarifyChips.innerHTML = "";
+        chips.forEach(c => {
+          const btn = document.createElement("button");
+          btn.className = "chip";
+          btn.textContent = c;
+          btn.onclick = () => requery(`${v.identification.search_query} ${c}`, v.condition);
+          clarifyChips.appendChild(btn);
+        });
+      } else {
+        clarifyWrap.classList.add("hidden");
+      }
+
+      // Condition chips
+      const condWrap = document.getElementById("conditionChips");
+      condWrap.innerHTML = "";
+      CONDITIONS.forEach(c => {
+        const btn = document.createElement("button");
+        btn.className = "chip" + (c.id === v.condition ? " active" : "");
+        btn.textContent = c.label;
+        btn.onclick = () => requery(v.identification.search_query, c.id);
+        condWrap.appendChild(btn);
+      });
+
+      // Net payouts
+      const payoutList = document.getElementById("payoutList");
+      payoutList.innerHTML = "";
+      (v.net_payouts || []).forEach(p => {
+        const el = document.createElement("div");
+        el.className = "list-item";
+        el.innerHTML = `
+          <div>
+            <div style="font-weight:600; font-size:14px;">${MARKET_LABELS[p.marketplace] || p.marketplace}</div>
+            <div class="item-meta">Fees: ${fmt(p.platform_fee_cents)} • Ship: ${fmt(p.estimated_shipping_cents)}</div>
+          </div>
+          <div class="money">${fmt(p.net_payout_cents)}</div>
+        `;
+        payoutList.appendChild(el);
+      });
+
+      // Comparables
+      const comps = v.comparables || [];
+      document.getElementById("compCount").textContent = String(comps.length);
+      const compList = document.getElementById("compList");
+      compList.innerHTML = "";
+      comps.forEach(c => {
+        const el = document.createElement("div");
+        el.className = "list-item";
+        const mkt = MARKET_LABELS[c.marketplace] || c.marketplace;
+        el.innerHTML = `
+          <div style="min-width:0;">
+            <div style="font-size:13px; font-weight:500;">${escapeHtml(c.title)}</div>
+            <div class="item-meta">${mkt} • ${c.is_sold ? "Sold" : "Active"} • ${c.condition}</div>
+          </div>
+          <div style="font-weight:600; font-size:14px; white-space:nowrap;">${fmt(c.total_price_cents)}</div>
+        `;
+        compList.appendChild(el);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function openHistory() {
+      renderHistory();
+      setView("history");
+    }
+
+    function renderHistory() {
+      const items = loadSaved();
+      const total = items.reduce((sum, i) => sum + (i.price_median_cents || 0), 0);
+      document.getElementById("histCount").textContent =
+        `${items.length} item${items.length === 1 ? "" : "s"} saved`;
+      document.getElementById("histTotal").textContent = `Est. Total: ${fmt(total)}`;
+
+      const list = document.getElementById("histList");
+      list.innerHTML = "";
+      if (!items.length) {
+        list.innerHTML = `<div class="card subtitle" style="text-align:center;">No saved items yet. Scan an item and tap "Save to History".</div>`;
+        return;
+      }
+      items.forEach(item => {
+        const el = document.createElement("div");
+        el.className = "list-item";
+        el.innerHTML = `
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:600; font-size:14px;">${escapeHtml(item.title)}</div>
+            <div class="item-meta">${item.condition} • ${fmt(item.price_low_cents)}–${fmt(item.price_high_cents)}</div>
+          </div>
+          <div class="money">${fmt(item.price_median_cents)}</div>
+          <button class="delete-btn" title="Delete" aria-label="Delete">×</button>
+        `;
+        el.querySelector(".delete-btn").onclick = () => {
+          persistSaved(loadSaved().filter(x => x.id !== item.id));
+          renderHistory();
+        };
+        list.appendChild(el);
+      });
+    }
+
+    async function handleBarcodeFile(file) {
+      if (!file) return;
+      showError("");
+      const statusEl = document.getElementById("barcodeStatus");
+      const lookupBtn = document.getElementById("lookupBarcodeBtn");
+      statusEl.textContent = "Reading barcode…";
+      lookupBtn.classList.add("hidden");
+
+      let detected = null;
+
+      // 1. Try native on-device BarcodeDetector (fast in Chrome on Android)
+      if ("BarcodeDetector" in window) {
+        try {
+          const detector = new BarcodeDetector({
+            formats: ["upc_a", "upc_e", "ean_13", "ean_8", "code_128", "qr_code"]
+          });
+          const bitmap = await createImageBitmap(file);
+          const results = await detector.detect(bitmap);
+          if (results && results.length && results[0].rawValue) {
+            detected = results[0].rawValue.trim();
+          }
+        } catch (_err) {
+          // Fall through to backend Gemini barcode reader
+        }
+      }
+
+      // 2. Fallback to backend Gemini Vision barcode reader
+      if (!detected) {
+        try {
+          const form = new FormData();
+          form.append("image", file, file.name || "barcode.jpg");
+          const res = await fetch("/v1/barcode", { method: "POST", body: form });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.barcode) detected = data.barcode;
+          }
+        } catch (_err) {
+          // Reported below
+        }
+      }
+
+      if (detected) {
+        document.getElementById("barcodeInput").value = detected;
+        statusEl.textContent = `Scanned barcode: ${detected}`;
+        lookupBtn.classList.remove("hidden");
+      } else {
+        statusEl.textContent = "Could not read barcode — try a closer, flatter photo or type the digits.";
+      }
+      document.getElementById("barcodeCameraInput").value = "";
+    }
+
+    document.getElementById("takePhotoBtn").onclick = () => document.getElementById("cameraInput").click();
+    document.getElementById("pickGalleryBtn").onclick = () => document.getElementById("galleryInput").click();
+    document.getElementById("cameraInput").onchange = e => handleFile(e.target.files[0]);
+    document.getElementById("galleryInput").onchange = e => handleFile(e.target.files[0]);
+    document.getElementById("scanBarcodeBtn").onclick = () => document.getElementById("barcodeCameraInput").click();
+    document.getElementById("barcodeCameraInput").onchange = e => handleBarcodeFile(e.target.files[0]);
+    document.getElementById("barcodeInput").addEventListener("input", e => {
+      document.getElementById("lookupBarcodeBtn").classList.toggle("hidden", e.target.value.trim().length < 8);
+    });
+    document.getElementById("lookupBarcodeBtn").onclick = () => {
+      const code = document.getElementById("barcodeInput").value.trim();
+      if (code) {
+        currentPhotoUrl = null;
+        requery(code, "GOOD").then(() => setView("result"));
+      }
+    };
+    document.getElementById("savedNavBtn").onclick = openHistory;
+    document.getElementById("saveItemBtn").onclick = () => {
+      if (!currentValuation) return;
+      const items = loadSaved();
+      items.unshift({
+        id: String(Date.now()),
+        title: currentValuation.identification.title,
+        condition: currentValuation.condition,
+        price_low_cents: currentValuation.price_low_cents,
+        price_median_cents: currentValuation.price_median_cents,
+        price_high_cents: currentValuation.price_high_cents,
+      });
+      persistSaved(items);
+      openHistory();
+    };
+
+    updateBadge();
+  </script>
+</body>
+</html>
