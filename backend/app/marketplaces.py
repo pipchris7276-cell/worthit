@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -176,34 +177,58 @@ Respond ONLY with valid JSON (no prose, no markdown fences):
 }}
 """.strip()
 
-    # Try Google Search grounding first for live web prices.
-    try:
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())],
-                temperature=0.1,
-            ),
-        )
-        data = _extract_json_object(response.text or "")
-        comps = _parse_gemini_comps(data, query, condition, marketplaces)
-        if comps:
-            return comps
-    except Exception as exc:
-        logger.warning("Gemini search-grounded lookup unavailable (%s); retrying direct estimate.", exc)
+    candidate_models = [settings.gemini_model]
+    for fallback in ("gemini-3.5-flash", "gemini-2.5-flash-lite"):
+        if fallback not in candidate_models:
+            candidate_models.append(fallback)
 
-    # Fallback: direct Gemini resale estimate (no web search tool).
-    response = client.models.generate_content(
-        model=settings.gemini_model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.1,
-        ),
-    )
-    data = _extract_json_object(response.text or "")
-    return _parse_gemini_comps(data, query, condition, marketplaces)
+    # 1. Try Google Search grounding first for live web prices.
+    for model_name in candidate_models:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    tools=[types.Tool(google_search=types.GoogleSearch())],
+                    temperature=0.1,
+                ),
+            )
+            data = _extract_json_object(response.text or "")
+            comps = _parse_gemini_comps(data, query, condition, marketplaces)
+            if comps:
+                return comps
+        except Exception as exc:
+            logger.warning("Gemini search-grounded lookup unavailable on %s: %s", model_name, exc)
+            if "503" in str(exc) or "UNAVAILABLE" in str(exc) or "429" in str(exc):
+                await asyncio.sleep(0.8)
+
+    # 2. Fallback: direct Gemini resale estimate (no web search tool) with model fallback.
+    last_exc: Exception | None = None
+    for model_name in candidate_models:
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                    ),
+                )
+                data = _extract_json_object(response.text or "")
+                comps = _parse_gemini_comps(data, query, condition, marketplaces)
+                if comps:
+                    return comps
+            except Exception as exc:
+                last_exc = exc
+                logger.warning("Gemini direct price estimate failed on %s (attempt %d): %s", model_name, attempt + 1, exc)
+                if "503" in str(exc) or "UNAVAILABLE" in str(exc) or "429" in str(exc):
+                    await asyncio.sleep(1.0 * (attempt + 1))
+                    continue
+                break
+    if last_exc:
+        raise last_exc
+    return []
 
 
 def _map_ebay_condition(raw: Optional[str]) -> ItemCondition:
